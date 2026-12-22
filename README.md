@@ -123,3 +123,30 @@ git commit -m "Stage 1: seeded report.db"
 Then create an empty GitHub repository and follow GitHub's instructions to
 add it as `origin` and push your branch. Do not commit your virtual
 environment or local secrets.
+
+
+## 4. SQL aggregation report (Stage 2)
+
+Run the report test script:
+
+```bash
+python test_report.py
+```
+
+It prints one valid JSON object with four sections:
+
+- `summary` — total order count and total revenue (`COUNT`, `SUM`).
+- `top_products_by_revenue` — up to five products, grouped and sorted by revenue.
+- `orders_per_day_last_7_days` — daily order counts for the latest seven calendar days, including zero-count days.
+- `report_period` — the inclusive start and end dates for that seven-day window.
+
+The implementation lives in `report.py`; call `getReportData()` to receive the
+Python dictionary. SQL performs the totals and grouping, and Python fills any
+missing dates with zero so the daily series always contains seven entries.
+
+After checking the JSON output, commit Stage 2:
+
+```bash
+git add report.py test_report.py README.md
+git commit -m "Stage 2: aggregation queries"
+```
