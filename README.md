@@ -1,4 +1,4 @@
-# Python PDF Report Generator — Stages 0–3
+# Python PDF Report Generator — Stages 0–4
 
 This project implements the Python lane of the workshop using **FastAPI**, Python's built-in **sqlite3**, and **Playwright** with headless Chromium.
 
@@ -107,7 +107,7 @@ The test creates `reports/test.pdf`, checks that it has at least two pages, veri
 
 ## Project files
 
-- `app.py` — FastAPI application and `GET /health`.
+- `app.py` — FastAPI health, report creation, metadata, and PDF download endpoints.
 - `seed.py` — repeatable 200-order database seeder.
 - `check_db.py` — verifies the row count.
 - `report.py` — SQL aggregation (`getReportData`) and all-order retrieval (`getAllOrders`).
@@ -115,6 +115,8 @@ The test creates `reports/test.pdf`, checks that it has at least two pages, veri
 - `renderer.py` — builds the HTML report and renders it with Playwright.
 - `generate_pdf.py` — generates `reports/test.pdf`.
 - `test_pdf.py` — PDF pagination and header verification.
+- `test_api.py` — end-to-end API creation, metadata, 404, and PDF download checks.
+- `reports/` — sample PDF plus generated reports referenced by the SQLite `reports` table.
 - `report.db` — seeded SQLite database.
 - `reports/test.pdf` — generated sample report.
 - `requirements.txt` — Python dependencies.
@@ -139,3 +141,49 @@ git commit -m "Stage 3: HTML to PDF with clean page breaks"
 ```
 
 Create an empty GitHub repository, add it as `origin`, and push your branch using GitHub's instructions. Do not commit your virtual environment or local secrets.
+
+## 6. Stage 4 — serve generated reports by link
+
+Start the API on the workshop checkpoint port:
+
+```bash
+uvicorn app:app --reload --port 3000
+```
+
+The API creates a `reports` table in `report.db` automatically. Each row stores a unique report ID, its relative PDF path, and a UTC `created_at` timestamp.
+
+Create a report. This request intentionally waits while SQLite is queried, Chromium renders the PDF into `reports/<id>.pdf`, and the metadata row is inserted:
+
+```bash
+time curl -i -X POST http://localhost:3000/reports
+```
+
+The response is HTTP `201 Created` with JSON shaped like:
+
+```json
+{"id":"<report-id>","file":"/reports/<report-id>/file"}
+```
+
+Use the returned ID to retrieve metadata and download the PDF:
+
+```bash
+curl -i http://localhost:3000/reports/<report-id>
+curl -o my-report.pdf http://localhost:3000/reports/<report-id>/file
+```
+
+`GET /reports/{id}` returns `id`, `path`, `created_at`, and `file`. Unknown IDs return `404`. `GET /reports/{id}/file` uses FastAPI `FileResponse` to serve the PDF from disk; the other endpoints return only JSON metadata.
+
+Run the end-to-end API checkpoint (it generates and downloads a real PDF):
+
+```bash
+python test_api.py
+```
+
+**When to move this out of the request:** move generation to a background job once report rendering regularly approaches request timeout limits, occupies API workers long enough to affect responsiveness, or concurrent requests begin queuing behind PDF generation.
+
+Stage 4 commit:
+
+```bash
+git add app.py test_api.py requirements.txt README.md report.db reports/
+git commit -m "Stage 4: generate and serve by link"
+```
