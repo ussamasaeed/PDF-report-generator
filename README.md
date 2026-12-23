@@ -187,3 +187,31 @@ Stage 4 commit:
 git add app.py test_api.py requirements.txt README.md report.db reports/
 git commit -m "Stage 4: generate and serve by link"
 ```
+
+
+## 7. Stage 5 — make daily report creation idempotent
+
+A normal `POST /reports` checks for a report created on the current UTC date before doing any rendering. If one exists, the API returns that report's ID and file link with `200 OK`; otherwise it generates and stores one PDF and returns `201 Created`. Send `{"force": true}` to deliberately create another report even when today's report already exists:
+
+```bash
+curl -i -X POST http://localhost:3000/reports
+curl -i -X POST http://localhost:3000/reports
+curl -i -X POST http://localhost:3000/reports -H 'Content-Type: application/json' -d '{"force": true}'
+```
+
+The two normal calls should return the same ID, while the forced call returns a new ID. SQLite `BEGIN IMMEDIATE` holds a write lock across the daily check and PDF generation, so simultaneous requests cannot both pass the check and create duplicate files.
+
+This check protects against double-clicks, retries, and concurrent duplicate submissions generating multiple reports and consuming extra CPU, disk, and database writes. A missing check in a real billing workflow can charge a customer twice when a payment request is retried.
+
+Run the idempotency and API checkpoint:
+
+```bash
+python test_api.py
+```
+
+Stage 5 commit:
+
+```bash
+git add app.py test_api.py README.md
+git commit -m "Stage 5: duplicate requests make one report"
+```
