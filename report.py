@@ -61,3 +61,15 @@ def getReportData():
             "end_date": today.isoformat(),
         },
     }
+
+
+def getAllOrders():
+    """Return every order for the detailed table in the PDF report."""
+    with sqlite3.connect(DB_PATH) as connection:
+        connection.row_factory = sqlite3.Row
+        rows = connection.execute("""
+            SELECT id, customer, product, amount, created_at
+            FROM orders
+            ORDER BY created_at DESC, id DESC
+        """).fetchall()
+    return [dict(row) for row in rows]
